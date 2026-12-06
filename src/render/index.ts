@@ -223,6 +223,7 @@ export function readme(c: Config, d: Data, files: Record<string, string>) {
       parts.push(linkRow(files, "button", links, "auto", "&nbsp;&nbsp;"));
     }
   }
-  parts.push(`<a href="${SITE_URL}?from=${encodeURIComponent(c.login)}">${pic("credit", "Made with GitCanvas", "auto")}</a>`);
+ parts.push(
+  `<a href="${SITE_URL}?from=${encodeURIComponent(c.login)}" target="_blank" rel="noopener noreferrer">${pic("credit", "Made with GitCanvas by PythosX", "auto")}</a>` );
   return '<div align="center">\n\n' + parts.join("\n\n") + "\n\n</div>\n";
 }
