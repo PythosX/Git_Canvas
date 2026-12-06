@@ -15,6 +15,9 @@
 
 ---
 
+[custumize your own Profile](https://git-canvas-pythosx.vercel.app)
+[live Demo](https://github.com/PythosX/Test_GitCanvas)
+
 ## 🚀 About GitCanvas
 
 Your GitHub profile is more than just a README. It's your developer identity.
