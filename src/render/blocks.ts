@@ -508,8 +508,18 @@ export function wave({ c, p }: Ctx) {
 }
 
 export function credit({ p }: Ctx) {
-  const label = "Made with GitCanvas";
+  const label = "Made with GitCanvas by PythosX";
   const size = 12;
-  const w = textWidth(label, size, 500) + 4;
-  return svg(w, 18, txt(2, 13, label, size, p.onSurfaceVariant, { weight: 500, extra: ' opacity=".7"' }), label, false);
+  const w = textWidth(label, size, 600) + 8;
+
+  return svg(
+    w,
+    20,
+    txt(4, 14, label, size, p.onSurfaceVariant, {
+      weight: 600,
+      extra: ' opacity=".85"',
+    }),
+    label,
+    false
+  );
 }
