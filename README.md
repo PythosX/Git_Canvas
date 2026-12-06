@@ -15,7 +15,7 @@
 
 ---
 
-[custumize your own Profile](https://git-canvas-pythosx.vercel.app)
+[Customize your own Profile](https://git-canvas-pythosx.vercel.app)<br>
 [live Demo](https://github.com/PythosX/Test_GitCanvas)
 
 ## 🚀 About GitCanvas
