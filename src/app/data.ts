@@ -1,6 +1,17 @@
+
 import { zipSync, strToU8 } from "fflate";
 import core from "../render/core-icons.json";
-import { pickIcons, readme, render, streakOf, usedIcons, type Config, type Data, type Day, type Icons, type Repo } from "../render";
+import {
+  pickIcons,
+  readme,
+  render,
+  usedIcons,
+  type Config,
+  type Data,
+  type Day,
+  type Icons,
+  type Repo,
+} from "../render";
 
 // Icons
 export const store: Icons = structuredClone(core) as Icons;
@@ -18,7 +29,9 @@ export function loadAllIcons() {
 }
 
 export function hasIcon(name: string) {
-  return name.startsWith("brand:") ? !!store.brand[name.slice(6)] : !!store.symbol[name];
+  return name.startsWith("brand:")
+    ? !!store.brand[name.slice(6)]
+    : !!store.symbol[name];
 }
 
 // Demo
@@ -28,23 +41,68 @@ function demoDays(): (Day | null)[][] {
   const seed = [3, 0, 5, 8, 2, 0, 1, 4, 6, 0, 2, 9, 3, 1, 0, 7, 4, 2, 5, 0, 3];
   const start = new Date(now);
   start.setDate(now.getDate() - now.getDay() - 14);
+
   for (let w = 0; w < 3; w++) {
     const row: (Day | null)[] = [];
+
     for (let d = 0; d < 7; d++) {
       const date = new Date(start);
       date.setDate(start.getDate() + w * 7 + d);
-      row.push(date > now ? null : { c: seed[w * 7 + d], day: date.getDate(), today: date.toDateString() === now.toDateString() });
+
+      row.push(
+        date > now
+          ? null
+          : {
+              c: seed[w * 7 + d],
+              day: date.getDate(),
+              today: date.toDateString() === now.toDateString(),
+            },
+      );
     }
+
     out.push(row);
   }
+
   return out;
 }
 
 const demoRepos: Repo[] = [
-  { name: "pixel-garden", url: "#", text: "A cozy pixel art editor that runs in the browser", fork: false, stars: 64, language: "TypeScript", topics: ["design"] },
-  { name: "tiny-weather", url: "#", text: "Minimal weather widget for the desktop", fork: false, stars: 31, language: "Rust", topics: [] },
-  { name: "echo-bot", url: "#", text: "Discord bot that plays lo-fi radio", fork: false, stars: 18, language: "Python", topics: ["discord"] },
-  { name: "dotfiles", url: "#", text: "Hyprland setup with Material You colors", fork: true, stars: 9, language: "Shell", topics: ["hyprland"] },
+  {
+    name: "pixel-garden",
+    url: "#",
+    text: "A cozy pixel art editor that runs in the browser",
+    fork: false,
+    stars: 64,
+    language: "TypeScript",
+    topics: ["design"],
+  },
+  {
+    name: "tiny-weather",
+    url: "#",
+    text: "Minimal weather widget for the desktop",
+    fork: false,
+    stars: 31,
+    language: "Rust",
+    topics: [],
+  },
+  {
+    name: "echo-bot",
+    url: "#",
+    text: "Discord bot that plays lo-fi radio",
+    fork: false,
+    stars: 18,
+    language: "Python",
+    topics: ["discord"],
+  },
+  {
+    name: "dotfiles",
+    url: "#",
+    text: "Hyprland setup with Material You colors",
+    fork: true,
+    stars: 9,
+    language: "Shell",
+    topics: ["hyprland"],
+  },
 ];
 
 export const DEMO: Data = {
@@ -52,34 +110,52 @@ export const DEMO: Data = {
   contributions: 1024,
   repos: 24,
   followers: 56,
-  languages: [["TypeScript", 48], ["Python", 22], ["Rust", 14], ["CSS", 9], ["HTML", 7]],
+  languages: [
+    ["TypeScript", 48],
+    ["Python", 22],
+    ["Rust", 14],
+    ["CSS", 9],
+    ["HTML", 7],
+  ],
   days: demoDays(),
   streak: { current: 4, longest: 23 },
   pins: demoRepos,
   all: demoRepos,
 };
 
-// Github
+// GitHub
 export class LoadError extends Error {
   reset?: Date;
 }
 
 async function api(path: string) {
-  const r = await fetch(`https://api.github.com/${path}`, { headers: { Accept: "application/vnd.github+json" } });
-  if (r.status === 404) throw new LoadError("notFound");
+  const r = await fetch(`https://api.github.com/${path}`, {
+    headers: {
+      Accept: "application/vnd.github+json",
+    },
+  });
+
+  if (r.status === 404) {
+    throw new LoadError("notFound");
+  }
+
   if (r.status === 403 || r.status === 429) {
     const e = new LoadError("limit");
     const reset = Number(r.headers.get("x-ratelimit-reset"));
+
     if (reset) e.reset = new Date(reset * 1000);
     throw e;
   }
+
   if (!r.ok) throw new LoadError("failed");
+
   return r.json();
 }
 
 async function toDataUrl(url: string) {
   try {
     const blob = await (await fetch(url)).blob();
+
     return await new Promise<string>((res, rej) => {
       const fr = new FileReader();
       fr.onload = () => res(fr.result as string);
@@ -91,42 +167,135 @@ async function toDataUrl(url: string) {
   }
 }
 
-function daysFromEvents(events: any[]) {
-  const counts: Record<string, number> = {};
-  for (const e of events) {
-    const key = e.created_at.slice(0, 10);
-    let n = 0;
-    if (e.type === "PushEvent") n = e.payload?.distinct_size ?? e.payload?.size ?? 1;
-    else if (["PullRequestEvent", "IssuesEvent"].includes(e.type) && e.payload?.action === "opened") n = 1;
-    else if (["CreateEvent", "PullRequestReviewEvent"].includes(e.type)) n = 1;
-    counts[key] = (counts[key] ?? 0) + n;
+type ContributionDay = {
+  date: string;
+  count: number;
+};
+
+async function fetchContributions(
+  login: string,
+): Promise<ContributionDay[]> {
+  const response = await fetch(
+    `/api/contributions?login=${encodeURIComponent(login)}`,
+  );
+
+  if (response.status === 404) {
+    throw new LoadError("notFound");
   }
+
+  if (!response.ok) {
+    throw new LoadError("contributionsUnavailable");
+  }
+
+  const result = await response.json();
+
+  if (!Array.isArray(result.days)) {
+    throw new LoadError("contributionsUnavailable");
+  }
+
+  return result.days;
+}
+
+function calculateStreak(counts: number[]) {
+  let longest = 0;
+  let run = 0;
+
+  for (const count of counts) {
+    if (count > 0) {
+      run++;
+      longest = Math.max(longest, run);
+    } else {
+      run = 0;
+    }
+  }
+
+  const todayIndex = counts.length - 1;
+  let current = 0;
+
+  // A streak remains active through today if the user
+  // has contributed today or yesterday.
+  let index = todayIndex;
+
+  if (index >= 0 && counts[index] === 0) {
+    index--;
+  }
+
+  while (index >= 0 && counts[index] > 0) {
+    current++;
+    index--;
+  }
+
+  return { current, longest };
+}
+
+function daysFromCalendar(calendar: ContributionDay[]) {
+  const counts: Record<string, number> = {};
+
+  for (const item of calendar) {
+    counts[item.date] = Math.max(0, Number(item.count) || 0);
+  }
+
   const now = new Date();
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  const iso = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+  // Use the complete calendar for streak calculations.
+  const ordered = [...calendar].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+
+  const series = ordered.map((item) => counts[item.date] ?? 0);
+  const streak = calculateStreak(series);
+
+  // Activity graph: last three weeks.
   const start = new Date(now);
   start.setDate(now.getDate() - now.getDay() - 14);
-  const out: (Day | null)[][] = [];
+
+  const days: (Day | null)[][] = [];
+
   for (let w = 0; w < 3; w++) {
     const row: (Day | null)[] = [];
+
     for (let d = 0; d < 7; d++) {
       const date = new Date(start);
       date.setDate(start.getDate() + w * 7 + d);
-      row.push(date > now ? null : { c: counts[iso(date)] ?? 0, day: date.getDate(), today: iso(date) === iso(now) });
+
+      row.push(
+        date > now
+          ? null
+          : {
+              c: counts[iso(date)] ?? 0,
+              day: date.getDate(),
+              today: iso(date) === iso(now),
+            },
+      );
     }
-    out.push(row);
+
+    days.push(row);
   }
+
+  // Current calendar-year contribution total.
   const year = String(now.getFullYear());
-  const total = Object.entries(counts).filter(([k]) => k.startsWith(year)).reduce((a, [, v]) => a + v, 0);
-  const series: number[] = [];
-  for (let back = 89; back >= 0; back--) {
-    const d = new Date(now);
-    d.setDate(now.getDate() - back);
-    series.push(counts[iso(d)] ?? 0);
-  }
-  return { days: out, total, streak: streakOf(series) };
+
+  const total = ordered
+    .filter((item) => item.date.startsWith(year))
+    .reduce((sum, item) => sum + (counts[item.date] ?? 0), 0);
+
+  return {
+    days,
+    total,
+    streak,
+  };
 }
 
-type Loaded = { data: Data; avatar: string | null; stale?: boolean; exact?: boolean };
+type Loaded = {
+  data: Data;
+  avatar: string | null;
+  stale?: boolean;
+  exact?: boolean;
+};
+
 const cache = new Map<string, Promise<Loaded>>();
 const FRESH = 30 * 60 * 1000;
 
@@ -139,43 +308,71 @@ function saved(key: string): { t: number; v: Loaded } | null {
   }
 }
 
-function save(key: string, v: Loaded) {
+function save(key: string, value: Loaded) {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k?.startsWith("ep:gh:") && k !== `ep:gh:${key}`) localStorage.removeItem(k);
+
+      if (k?.startsWith("ep:gh:") && k !== `ep:gh:${key}`) {
+        localStorage.removeItem(k);
+      }
     }
-    localStorage.setItem(`ep:gh:${key}`, JSON.stringify({ t: Date.now(), v }));
+
+    localStorage.setItem(
+      `ep:gh:${key}`,
+      JSON.stringify({ t: Date.now(), v: value }),
+    );
   } catch {}
 }
 
-export function loadProfile(login: string, force = false): Promise<Loaded> {
+export function loadProfile(
+  login: string,
+  force = false,
+): Promise<Loaded> {
   const key = login.toLowerCase();
   const hit = saved(key);
-  if (!force && hit && Date.now() - hit.t < FRESH) return Promise.resolve(hit.v);
+
+  if (!force && hit && Date.now() - hit.t < FRESH) {
+    return Promise.resolve(hit.v);
+  }
+
   if (!cache.has(key) || force) {
     const p = fetchProfile(login).then(
-      (v) => {
-        save(key, v);
-        return v;
+      (value) => {
+        save(key, value);
+        return value;
       },
-      (e) => {
+      (error) => {
         cache.delete(key);
-        if (e instanceof LoadError && e.message === "limit" && hit) return { ...hit.v, stale: true };
-        throw e;
+
+        if (
+          error instanceof LoadError &&
+          error.message === "limit" &&
+          hit
+        ) {
+          return { ...hit.v, stale: true };
+        }
+
+        throw error;
       },
     );
+
     cache.set(key, p);
   }
+
   return cache.get(key)!;
 }
 
 async function fetchProfile(login: string) {
   const user = await api(`users/${encodeURIComponent(login)}`);
-  const [repos, events] = await Promise.all([
-    api(`users/${encodeURIComponent(login)}/repos?per_page=100&type=owner&sort=pushed`),
-    api(`users/${encodeURIComponent(login)}/events/public?per_page=100`).catch(() => []),
+
+  const [repos, calendar] = await Promise.all([
+    api(
+      `users/${encodeURIComponent(login)}/repos?per_page=100&type=owner&sort=pushed`,
+    ),
+    fetchContributions(login),
   ]);
+
   const all: Repo[] = repos.map((r: any) => ({
     name: r.name,
     url: r.html_url,
@@ -185,47 +382,80 @@ async function fetchProfile(login: string) {
     language: r.language,
     topics: r.topics ?? [],
   }));
+
   const langs: Record<string, number> = {};
-  for (const r of repos) if (!r.fork && r.language) langs[r.language] = (langs[r.language] ?? 0) + Math.max(1, r.size);
-  const own = all.filter((r) => !r.fork);
-  const pins = [...own].sort((a, b) => b.stars - a.stars).slice(0, 4);
-  const { days, total, streak } = daysFromEvents(events);
+
+  for (const repo of repos) {
+    if (!repo.fork && repo.language) {
+      langs[repo.language] =
+        (langs[repo.language] ?? 0) + Math.max(1, repo.size);
+    }
+  }
+
+  const own = all.filter((repo) => !repo.fork);
+  const pins = [...own]
+    .sort((a, b) => b.stars - a.stars)
+    .slice(0, 4);
+
+  const { days, total, streak } = daysFromCalendar(calendar);
+
   const data: Data = {
-    stars: own.reduce((a, r) => a + r.stars, 0),
+    stars: own.reduce((sum, repo) => sum + repo.stars, 0),
     contributions: total,
     repos: user.public_repos,
     followers: user.followers,
-    languages: Object.entries(langs).sort((a, b) => b[1] - a[1]).slice(0, 7),
+    languages: Object.entries(langs)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 7),
     days,
     streak,
     pins,
     all,
   };
-  const avatar = await toDataUrl(`${user.avatar_url}${user.avatar_url.includes("?") ? "&" : "?"}s=320`);
-  const saved = await actionData(login);
-  if (saved) {
-    data.pins = saved.pins ?? data.pins;
-    data.languages = saved.languages ?? data.languages;
-    data.contributions = saved.contributions ?? data.contributions;
-    data.stars = saved.stars ?? data.stars;
-    data.streak = saved.streak ?? data.streak;
+
+  const avatar = await toDataUrl(
+    `${user.avatar_url}${user.avatar_url.includes("?") ? "&" : "?"}s=320`,
+  );
+
+  const savedData = await actionData(login);
+
+  if (savedData) {
+    data.pins = savedData.pins ?? data.pins;
+    data.languages = savedData.languages ?? data.languages;
+    data.contributions = savedData.contributions ?? data.contributions;
+    data.stars = savedData.stars ?? data.stars;
+    data.streak = savedData.streak ?? data.streak;
   }
-  return { data, avatar, name: user.name as string | null, exact: !!saved };
+
+  return {
+    data,
+    avatar,
+    name: user.name as string | null,
+    exact: !!savedData,
+  };
 }
 
-async function actionData(login: string): Promise<Partial<Data> | null> {
+async function actionData(
+  login: string,
+): Promise<Partial<Data> | null> {
   try {
     const name = encodeURIComponent(login);
-    const r = await fetch(`https://raw.githubusercontent.com/${name}/${name}/HEAD/.profile/data.json`);
-    if (!r.ok) return null;
-    const j = await r.json();
-    return Array.isArray(j.pins) ? j : null;
+
+    const response = await fetch(
+      `https://raw.githubusercontent.com/${name}/${name}/HEAD/.profile/data.json`,
+    );
+
+    if (!response.ok) return null;
+
+    const json = await response.json();
+
+    return Array.isArray(json.pins) ? json : null;
   } catch {
     return null;
   }
 }
 
-// Zip
+// ZIP
 const WORKFLOW = `name: GitCanvas
 
 on:
@@ -251,24 +481,47 @@ jobs:
           token: \${{ secrets.PROFILE_TOKEN || github.token }}
 `;
 
-export function profileFiles(c: Config, d: Data, avatar: string | null) {
+export function profileFiles(
+  c: Config,
+  d: Data,
+  avatar: string | null,
+) {
   const svgs = render(c, d, store, avatar);
   const files: Record<string, string> = { ...svgs };
+
   files["README.md"] = readme(c, d, svgs);
   files["profile.json"] = JSON.stringify(c, null, 2) + "\n";
-  files[".profile/icons.json"] = JSON.stringify(pickIcons(store, usedIcons(c, d)));
+  files[".profile/icons.json"] = JSON.stringify(
+    pickIcons(store, usedIcons(c, d)),
+  );
   files[".github/workflows/expressive-profile.yml"] = WORKFLOW;
+
   return files;
 }
 
-export async function buildZip(c: Config, d: Data, avatar: string | null) {
+export async function buildZip(
+  c: Config,
+  d: Data,
+  avatar: string | null,
+) {
   const files: Record<string, Uint8Array> = {};
-  for (const [path, text] of Object.entries(profileFiles(c, d, avatar))) files[path] = strToU8(text);
+
+  for (const [path, content] of Object.entries(
+    profileFiles(c, d, avatar),
+  )) {
+    files[path] = strToU8(content);
+  }
+
   const zip = zipSync(files, { level: 9 });
-  const url = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
+
+  const url = URL.createObjectURL(
+    new Blob([zip], { type: "application/zip" }),
+  );
+
   const a = document.createElement("a");
   a.href = url;
   a.download = `${c.login}-profile.zip`;
   a.click();
+
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
